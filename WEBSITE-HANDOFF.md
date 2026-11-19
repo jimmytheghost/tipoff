@@ -1,6 +1,12 @@
 # Tipoff website handoff
 
-The [live guide](https://www.jimmyweber.com/tipoff) uses stylesheet `20261113-04` and guide and Settings JavaScript `20261113-03`. The [expanded portfolio](https://www.jimmyweber.com/pages/projects/tipoff/) is also live. The native apps are built from the [Tipoff source repository](https://github.com/jimmytheghost/tipoff).
+The [live guide](https://www.jimmyweber.com/tipoff) uses stylesheet `20261113-04` and guide JavaScript `20261118-01` and Settings JavaScript `20261113-03`. The [expanded portfolio](https://www.jimmyweber.com/pages/projects/tipoff/) is also live. The native apps are built from the [Tipoff source repository](https://github.com/jimmytheghost/tipoff).
+
+## Mobile logo blinking fix published, November 18, 2026
+
+Published `tipoff-web-logo-blink-20261118-01` to [the live guide](https://www.jimmyweber.com/tipoff). Equivalent schedule responses now compare independently of JSON object-key order. This prevents the 1.5-second background polls from replacing unchanged game rows and logos. Actual changes to listings, source, freshness, or saved state still update the view.
+
+The release replaces only the guide JavaScript and its HTML version reference. Both installed checksums, five public HTTP assertions, six browser/crawler link-preview checks, 108 JavaScript cases/scenarios, and 26 local route checks passed. Local browser checks at 390 and 1280 px retained loaded team artwork and expanded details with no horizontal overflow. Live browser verification retained all 64 main-content logo nodes over 35 seconds with zero image additions/removals, including 14 observed schedule requests. Open broadcast details survived, with no horizontal overflow at 390 and 1280 px. Native tests executed: 0. Schedule services, caches, Settings, CSS, and artwork were preserved. Messages and a physical mobile device were not tested. The ignored Tipoff build directory holds the frozen deployment and guarded rollback record; sibling workspaces were not modified.
 
 ## Dark header and footer published — November 13, 2026
 

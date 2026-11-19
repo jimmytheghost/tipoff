@@ -1,5 +1,13 @@
 # Validation
 
+## Mobile logo blinking fix, November 18, 2026
+
+- Reproduced repeated logo replacement in the live mobile guide at roughly 1.6-second intervals. Four saved NBA responses retained the same fetchedAt and canonical snapshot hash while their object-key order changed. The old order-sensitive JSON comparison rebuilt unchanged rows on each poll.
+- The browser now compares recursively sorted object keys, preserving all array order and original data. The regression checks retain the actual list/row instances and expanded state through five alternating-key-order callbacks, and still detect changes to games, broadcasters, source, freshness, saved state, and array order.
+- **108 JavaScript cases/scenarios** and the collapsed-default markup assertion passed; **26 local route checks** and JavaScript syntax passed. Local browser checks at **390 and 1280 px** retained loaded team logos and open broadcast details without horizontal overflow. A MutationObserver recorded **0 logo additions/removals** during repeated reordered fixture responses.
+- Published `tipoff-web-logo-blink-20261118-01` with guide JavaScript `20261118-01`. Both installed hashes and **5 public HTTP assertions** passed publication and independent verification. **6 link-preview route/crawler checks** confirmed the unchanged 1920 x 1080 PNG. The live 390 px guide retained all 64 main-content logo nodes over **35 seconds** with **0 image additions/removals**; **14 schedule requests** were observed during that window after opening broadcast details. Details remained open, and the 390/1280 px layouts had no horizontal overflow. Messages and a physical phone were not tested.
+- Native app tests executed: **0**. Native builds and live TipoffCheck were not needed for this browser-rendering-only fix. Schedule fetching, decoders, runtime, persisted caches, and artwork are unchanged.
+
 ## Dark header and footer release — November 13, 2026
 
 - **106 JavaScript cases**, the collapsed-default markup check, and **26 local route checks** passed.

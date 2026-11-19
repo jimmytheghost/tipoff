@@ -549,6 +549,15 @@ function updateHighlightHeadings() {
   nationalTitle.hidden = !hasFollowedGames || !hasNationalGames;
 }
 
+// Swift's JSON encoder can emit identical objects with different key order on
+// each poll. Compare their values without changing array (game/listing) order.
+function scheduleRenderSignature(value) {
+  return JSON.stringify(value, (_key, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
+}
+
 const rememberedSchedules = new Map();
 
 async function loadLeague(id, day, signal) {
@@ -561,7 +570,7 @@ async function loadLeague(id, day, signal) {
     if (signal.aborted) return;
     if (!snapshot || snapshot.day !== day || snapshot.timeZone !== zone || (snapshot.guide ?? "nba") !== id ||
         !Array.isArray(snapshot.games)) throw new Error("Schedule unavailable");
-    const signature = JSON.stringify({ snapshot, saved });
+    const signature = scheduleRenderSignature({ snapshot, saved });
     if (signature === renderedSignature) return;
     renderedSignature = undefined;
     // Detach old observations as well as nodes when replacing a snapshot.
