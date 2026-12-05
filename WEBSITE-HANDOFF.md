@@ -10,6 +10,13 @@ The live schedule returned two NBA games for December 5 and seven for December 6
 
 The release preserves the existing cache and account storage. The previous runtime files, checksums, ownership, permissions, and guarded rollback are stored on Jimmy’s Mac outside Dropbox and Git. Four obsolete Tipoff release archives were removed. Production contains the active runtime and its data. Temporary deployment files were cleared.
 
+The shared website recovery workflow now stores the verified Tipoff rollback
+as an encrypted offsite release. After a successful runtime deployment, rotate
+the local verified rollback and run the website's
+`scripts/publish-tipoff-rollback.py` from Jimmy’s Mac. The site’s live-state
+backup also preserves the production worker, account code, configuration, and
+saved preferences. Browser sessions and schedule caches can be regenerated.
+
 ## Mobile logo blinking fix published, November 18, 2026
 
 Published `tipoff-web-logo-blink-20261118-01` to [the live guide](https://www.jimmyweber.com/tipoff). Equivalent schedule responses now compare independently of JSON object-key order. This prevents the 1.5-second background polls from replacing unchanged game rows and logos. Actual changes to listings, source, freshness, or saved state still update the view.
