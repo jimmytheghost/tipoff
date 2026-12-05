@@ -8,14 +8,17 @@ Released the Linux x86-64 `TipoffCheck` and `web/schedule-runtime.php` from comm
 
 The live schedule returned two NBA games for December 5 and seven for December 6 with the matched Altitude supplement. The live checks also covered NFL, WNBA, MLB, and NHL. At 390 and 1280 px, the guide displayed Saturday’s national broadcasts, moved to Sunday’s Nuggets and Broncos listings, and kept the selected date on Refresh. See the [validation record](docs/VALIDATION.md#schedule-outage-fix-december-5-2026).
 
-The release preserves the existing cache and account storage. The previous runtime files, checksums, ownership, permissions, and guarded rollback are stored on Jimmy’s Mac outside Dropbox and Git. Four obsolete Tipoff release archives were removed. Production contains the active runtime and its data. Temporary deployment files were cleared.
+The release preserves the existing cache and account storage. The previous runtime files, checksums, ownership, permissions, and guarded rollback are recoverable from the encrypted GitHub release. Four obsolete Tipoff release archives were removed. Production contains the active runtime and its data. Temporary deployment files were cleared.
 
-The shared website recovery workflow now stores the verified Tipoff rollback
-as an encrypted offsite release. After a successful runtime deployment, rotate
-the local verified rollback and run the website's
-`scripts/publish-tipoff-rollback.py` from Jimmy’s Mac. The site’s live-state
-backup also preserves the production worker, account code, configuration, and
-saved preferences. Browser sessions and schedule caches can be regenerated.
+The scheduled website recovery job backs up Tipoff’s active worker, private
+account code, configuration, and saved preferences each day under `tipoff-live`.
+The `tipoff` rollback covers the previous runtime. For a runtime release,
+capture the affected files and their manifest in a temporary private folder and
+run the website’s `scripts/publish-tipoff-rollback.py TEMP_FOLDER --stage`.
+After verifying the deployment, promote the returned GitHub draft with
+`scripts/github-recovery.py promote tipoff TAG` and remove the temporary folder.
+GitHub holds the saved backup and rollback. Browser sessions and schedule
+caches can be regenerated.
 
 ## Mobile logo blinking fix published, November 18, 2026
 
