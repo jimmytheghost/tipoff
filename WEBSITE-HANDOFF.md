@@ -10,8 +10,8 @@ The live schedule returned two NBA games for December 5 and seven for December 6
 
 The release preserves the existing cache and account storage. The previous runtime files, checksums, ownership, permissions, and guarded rollback are recoverable from the encrypted GitHub release. Four obsolete Tipoff release archives were removed. Production contains the active runtime and its data. Temporary deployment files were cleared.
 
-The scheduled website recovery job backs up Tipoff’s active worker, private
-account code, configuration, and saved preferences each day under `tipoff-live`.
+The website recovery runner backs up Tipoff’s active worker, private account
+code, configuration, and saved preferences on demand under `tipoff-live`.
 The `tipoff` rollback covers the previous runtime. For a runtime release,
 capture the affected files and their manifest in a temporary private folder and
 run the website’s `scripts/publish-tipoff-rollback.py TEMP_FOLDER --stage`.
