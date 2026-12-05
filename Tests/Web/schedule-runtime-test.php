@@ -85,6 +85,21 @@ check('recent failed attempt is backed off without losing saved data', function 
     expect($status === 200 && $body['snapshot'] === $snapshot && !$body['refreshing'], 'failed attempt lost cache');
     expect(!file_exists("$r/refreshes"), 'failure backoff bypassed');
 });
+check('background failure starts backoff at completion', function () use ($base) {
+    $r = fixture($base, 'completed-failure', null, false);
+    $code = file_get_contents("$r/TipoffCheck");
+    file_put_contents("$r/TipoffCheck", str_replace('usleep(800000);', 'usleep(800000); exit(1);', $code));
+    expect(tipoffSchedule($r, 'nba', '2026-11-06', 'America/Denver')[0] === 202, 'job did not start');
+    $key = hash('sha256', "nba\n2026-11-06\nAmerica/Denver");
+    $attempt = "$r/cache/web-requests/$key.attempt";
+    $deadline = microtime(true) + 0.5;
+    while (!is_file("$r/refreshes") && microtime(true) < $deadline) usleep(10000);
+    expect(is_file("$r/refreshes"), 'fixture did not begin fetching');
+    touch($attempt, time() - 40); // Simulate a refresh running longer than backoff.
+    usleep(1000000);
+    expect(tipoffSchedule($r, 'nba', '2026-11-06', 'America/Denver')[0] === 503, 'failed job restarted immediately');
+    expect(substr_count(file_get_contents("$r/refreshes"), "\n") === 1, 'failure was retried during backoff');
+});
 check('another date can refresh while this date is locked', function () use ($base) {
     $r = fixture($base, 'isolated-date', null, false);
     mkdir("$r/cache/web-requests");

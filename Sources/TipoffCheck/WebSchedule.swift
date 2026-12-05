@@ -30,9 +30,11 @@ private struct WebSchedule: Encodable {
             let altitude = AltitudeProvider(cacheURL: directory.appendingPathComponent("altitude.json"))
             do {
                 let fresh = try await ScheduleProvider(altitude: altitude).load(day: date, timeZone: zone, guide: guide)
-                try? cache.write(fresh)
+                do { try cache.write(fresh) }
+                catch { report("couldn’t update the cache", guide: guide, day: arguments[1], error: error) }
                 result = WebSchedule(snapshot: fresh, saved: false)
             } catch {
+                report("refresh failed", guide: guide, day: arguments[1], error: error)
                 result = WebSchedule(snapshot: previous, saved: previous != nil)
             }
         }
@@ -44,6 +46,12 @@ private struct WebSchedule: Encodable {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         FileHandle.standardOutput.write(try encoder.encode(orderedResult))
+    }
+
+    private static func report(_ message: String, guide: ScheduleGuide, day: String, error: Error) {
+        let failure = error as NSError
+        let detail = (error as? FeedError)?.errorDescription ?? "\(failure.domain) \(failure.code)"
+        FileHandle.standardError.write(Data("\(guide.title) \(day) \(message): \(detail)\n".utf8))
     }
 }
 

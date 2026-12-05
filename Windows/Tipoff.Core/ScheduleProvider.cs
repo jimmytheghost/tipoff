@@ -16,7 +16,7 @@ public sealed class ScheduleProvider : IScheduleLoading, IDisposable
     public ScheduleProvider(HttpClient? client = null)
     {
         ownsClient = client is null;
-        this.client = client ?? new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(25) };
+        this.client = client ?? new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(15) };
         this.client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36");
         this.client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en-US,en;q=0.9");
         altitude = new AltitudeProvider(this.client);
@@ -48,16 +48,15 @@ public sealed class ScheduleProvider : IScheduleLoading, IDisposable
         {
             try
             {
-                var all = new List<Game>();
-                foreach (var sourceDay in sourceDays)
+                var tasks = sourceDays.Select(async sourceDay =>
                 {
                     var address = guide == ScheduleGuide.Nhl
                         ? $"https://api-web.nhle.com/v1/schedule/{sourceDay}"
                         : $"https://statsapi.mlb.com/api/v1/schedule?sportId=1&date={sourceDay}&hydrate=broadcasts";
                     var text = await GetString(address, cancellationToken);
-                    all.AddRange(guide == ScheduleGuide.Nhl ? LeagueFeedDecoder.Nhl(text, sourceDay) : LeagueFeedDecoder.Mlb(text, sourceDay));
-                }
-                games = all;
+                    return guide == ScheduleGuide.Nhl ? LeagueFeedDecoder.Nhl(text, sourceDay) : LeagueFeedDecoder.Mlb(text, sourceDay);
+                });
+                games = (await Task.WhenAll(tasks)).SelectMany(day => day).ToList();
                 source = guide == ScheduleGuide.Nhl ? "NHL.com" : "MLB.com";
                 limited = guide == ScheduleGuide.Nhl;
             }
@@ -109,16 +108,38 @@ public sealed class ScheduleProvider : IScheduleLoading, IDisposable
 
     private async Task<IReadOnlyList<Game>> FetchEspnDays(IEnumerable<string> days, ScheduleGuide guide, CancellationToken cancellationToken)
     {
-        var games = new List<Game>();
-        foreach (var day in days)
+        try
         {
-            var compact = day.Replace("-", "", StringComparison.Ordinal);
-            var json = await GetString($"https://site.api.espn.com/apis/site/v2/sports/{guide.EspnPath()}/scoreboard?dates={compact}&limit=100", cancellationToken);
-            var decoded = FeedDecoder.Espn(json, guide);
-            if (decoded.Any(game => game.ScheduleDay != day)) throw new FeedException("ESPN returned the wrong date.");
-            games.AddRange(decoded);
+            var tasks = days.Select(async day =>
+            {
+                var compact = day.Replace("-", "", StringComparison.Ordinal);
+                var json = await GetString($"https://site.api.espn.com/apis/site/v2/sports/{guide.EspnPath()}/scoreboard?dates={compact}&limit=100", cancellationToken);
+                return RequireEspnDate(FeedDecoder.Espn(json, guide), day);
+            });
+            return (await Task.WhenAll(tasks)).SelectMany(day => day).ToList();
         }
-        return games;
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch
+        {
+            var tasks = days.Select(async day =>
+            {
+                var schedule = await FetchEspnWebsite(day, guide, null, cancellationToken);
+                if (schedule.RequiredWeek is { } week)
+                    schedule = await FetchEspnWebsite(day, guide, week, cancellationToken);
+                if (schedule.RequiredWeek is not null) throw new FeedException("ESPN returned the wrong football week.");
+                return RequireEspnDate(schedule.Games, day);
+            });
+            return (await Task.WhenAll(tasks)).SelectMany(day => day).ToList();
+        }
+    }
+
+    private static IReadOnlyList<Game> RequireEspnDate(IReadOnlyList<Game> games, string day) =>
+        games.Any(game => game.ScheduleDay != day) ? throw new FeedException("ESPN returned the wrong date.") : games;
+
+    private async Task<EspnWebsite.Schedule> FetchEspnWebsite(string day, ScheduleGuide guide, EspnWebsite.Week? week, CancellationToken cancellationToken)
+    {
+        var json = await GetString(EspnWebsite.Address(guide, day, week), cancellationToken);
+        return EspnWebsite.Decode(json, guide, day);
     }
 
     private async Task<string> GetString(string address, CancellationToken cancellationToken)

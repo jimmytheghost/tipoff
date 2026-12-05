@@ -33,8 +33,11 @@ public enum FeedDecoder {
               let modules = feed["modules"] as? [[String: Any]] else { throw FeedError.invalid }
         var rows: [[String: Any]] = []
         for module in modules {
-            for card in module["cards"] as? [[String: Any]] ?? [] {
-                guard var game = card["cardData"] as? [String: Any], game["gameId"] != nil else { continue }
+            guard let cards = module["cards"] as? [[String: Any]] else { throw FeedError.invalid }
+            for card in cards {
+                guard let data = card["cardData"] else { continue }
+                guard var game = data as? [String: Any] else { throw FeedError.invalid }
+                guard game["gameId"] != nil else { continue }
                 game["gameDateTimeUTC"] = game["gameTimeUtc"]
                 game["gameDateEst"] = expectedDay
                 rows.append(game)
@@ -44,7 +47,12 @@ public enum FeedDecoder {
            let count = years[String(expectedDay.prefix(4))]?[expectedDay], count > rows.count { throw FeedError.invalid }
         if rows.isEmpty { return [] }
         let normalized: [String: Any] = ["leagueSchedule": ["gameDates": [["games": rows]]]]
-        return try nba(JSONSerialization.data(withJSONObject: normalized))
+        let games = try nba(JSONSerialization.data(withJSONObject: normalized))
+        let eastern = TimeZone(identifier: "America/New_York")!
+        guard games.allSatisfy({ $0.start.map { Dates.key($0, timeZone: eastern) == expectedDay } ?? true }) else {
+            throw FeedError.invalid
+        }
+        return games
     }
     public static func nba(_ data: Data) throws -> [Game] {
         guard let schedule = try object(data)["leagueSchedule"] as? [String: Any],
@@ -54,7 +62,9 @@ public enum FeedDecoder {
             guard let rows = date["games"] as? [[String: Any]] else { throw FeedError.invalid }
             for row in rows {
                 guard let home = row["homeTeam"] as? [String: Any], let away = row["awayTeam"] as? [String: Any],
-                      let id = row["gameId"] as? String else { throw FeedError.invalid }
+                      let id = row["gameId"] as? String, !id.isEmpty,
+                      !text(home["teamName"]).isEmpty, !text(away["teamName"]).isEmpty,
+                      !text(home["teamTricode"]).isEmpty, !text(away["teamTricode"]).isEmpty else { throw FeedError.invalid }
                 var broadcasts: [Broadcast] = []
                 if let value = row["broadcasters"], !(value is [String: Any]) { throw FeedError.invalid }
                 let groups = row["broadcasters"] as? [String: Any] ?? [:]
@@ -77,7 +87,7 @@ public enum FeedDecoder {
                 let tbd = status.lowercased().contains("tbd") || status.lowercased().contains("tba") || (row["gameTimeTBD"] as? Bool == true)
                 let start = tbd ? nil : Dates.parse(row["gameDateTimeUTC"] as? String)
                 let day = String(text(row["gameDateEst"]).prefix(10))
-                guard start != nil || day.count == 10 else { throw FeedError.invalid }
+                guard tbd ? day.count == 10 : start != nil else { throw FeedError.invalid }
                 func name(_ team: [String: Any]) -> String {
                     [text(team["teamCity"]), text(team["teamName"])].filter { !$0.isEmpty }.joined(separator: " ")
                 }
@@ -90,41 +100,38 @@ public enum FeedDecoder {
         return Dates.sorted(games)
     }
     public static func espn(_ data: Data, guide: ScheduleGuide = .nba) throws -> [Game] {
-        guard let events = try object(data)["events"] as? [[String: Any]] else { throw FeedError.invalid }
-        if guide != .nba {
-            let root = try object(data)
-            let league = (root["leagues"] as? [[String: Any]])?.first
-            guard league?["abbreviation"] as? String == guide.title, events.count < 100 else { throw FeedError.invalid }
-        }
+        try espnScoreboard(object(data), guide: guide)
+    }
+    static func espnScoreboard(_ scoreboard: [String: Any], guide: ScheduleGuide) throws -> [Game] {
+        guard let league = (scoreboard["leagues"] as? [[String: Any]])?.first,
+              league["abbreviation"] as? String == guide.title,
+              let events = scoreboard["events"] as? [[String: Any]] else { throw FeedError.invalid }
         return try espnEvents(events, guide: guide)
     }
-    private static func espnEvents(_ events: [[String: Any]], guide: ScheduleGuide) throws -> [Game] {
+    static func espnEvents(_ events: [[String: Any]], guide: ScheduleGuide) throws -> [Game] {
+        guard events.count < 100 else { throw FeedError.invalid }
         return try events.map { row in
-            guard let id = row["id"] as? String,
+            guard let id = row["id"] as? String, !id.isEmpty,
                   let competition = (row["competitions"] as? [[String: Any]])?.first,
                   let competitors = competition["competitors"] as? [[String: Any]],
                   let home = competitors.first(where: { text($0["homeAway"]) == "home" })?["team"] as? [String: Any],
                   let away = competitors.first(where: { text($0["homeAway"]) == "away" })?["team"] as? [String: Any],
+                  !text(home["displayName"]).isEmpty, !text(away["displayName"]).isEmpty,
+                  !text(home["abbreviation"]).isEmpty, !text(away["abbreviation"]).isEmpty,
                   let start = Dates.parse((competition["date"] ?? row["date"]) as? String) else { throw FeedError.invalid }
-            if guide != .nba {
-                guard !id.isEmpty, !text(home["displayName"]).isEmpty, !text(away["displayName"]).isEmpty,
-                      !text(home["abbreviation"]).isEmpty, !text(away["abbreviation"]).isEmpty else { throw FeedError.invalid }
-            }
             let status = (competition["status"] ?? row["status"]) as? [String: Any] ?? [:]
             let type = status["type"] as? [String: Any] ?? [:]
             let statusName = text(type["name"])
             var broadcasts: [Broadcast] = []
             let geo = competition["geoBroadcasts"] as? [[String: Any]]
             let listed = competition["broadcasts"] as? [[String: Any]]
-            if guide != .nba {
-                for key in ["geoBroadcasts", "broadcasts"] {
-                    if let value = competition[key] {
-                        guard let entries = value as? [[String: Any]] else { throw FeedError.invalid }
-                        for entry in entries {
-                            let media = entry["media"] as? [String: Any]
-                            let names = entry["names"] as? [String]
-                            guard media?["shortName"] is String || names != nil else { throw FeedError.invalid }
-                        }
+            for key in ["geoBroadcasts", "broadcasts"] {
+                if let value = competition[key] {
+                    guard let entries = value as? [[String: Any]] else { throw FeedError.invalid }
+                    for entry in entries {
+                        let media = entry["media"] as? [String: Any]
+                        let names = entry["names"] as? [String]
+                        guard !text(media?["shortName"]).isEmpty || names != nil else { throw FeedError.invalid }
                     }
                 }
             }

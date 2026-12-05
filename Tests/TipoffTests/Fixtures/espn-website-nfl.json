@@ -1,0 +1,180 @@
+{
+  "content": {
+    "league": "nfl",
+    "dateParams": {
+      "date": "20261206",
+      "year": 2026,
+      "seasontype": 2,
+      "week": 13
+    },
+    "sbData": {
+      "season": {
+        "year": 2026,
+        "type": 2
+      },
+      "leagues": [
+        {
+          "abbreviation": "NFL",
+          "season": {
+            "year": 2026
+          },
+          "calendar": [
+            {
+              "value": "1",
+              "startDate": "2026-08-06T07:00Z",
+              "endDate": "2026-09-06T06:59Z",
+              "entries": [
+                {
+                  "value": "3",
+                  "startDate": "2026-08-20T07:00Z",
+                  "endDate": "2026-08-27T06:59Z"
+                }
+              ]
+            },
+            {
+              "value": "2",
+              "startDate": "2026-09-06T07:00Z",
+              "endDate": "2027-01-13T07:59Z",
+              "entries": [
+                {
+                  "value": "3",
+                  "startDate": "2026-09-23T07:00Z",
+                  "endDate": "2026-09-30T06:59Z"
+                },
+                {
+                  "value": "13",
+                  "startDate": "2026-12-02T08:00Z",
+                  "endDate": "2026-12-09T07:59Z"
+                },
+                {
+                  "value": "14",
+                  "startDate": "2026-12-09T08:00Z",
+                  "endDate": "2026-12-16T07:59Z"
+                }
+              ]
+            },
+            {
+              "value": "3",
+              "startDate": "2027-01-13T08:00Z",
+              "endDate": "2027-02-16T07:59Z",
+              "entries": [
+                {
+                  "value": "3",
+                  "startDate": "2027-01-27T08:00Z",
+                  "endDate": "2027-02-03T07:59Z"
+                }
+              ]
+            },
+            {
+              "value": "4",
+              "startDate": "2027-02-16T08:00Z",
+              "endDate": "2027-08-01T06:59Z",
+              "entries": []
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "id": "401873096",
+          "date": "2026-12-04T01:15Z",
+          "competitions": [
+            {
+              "date": "2026-12-04T01:15Z",
+              "timeValid": true,
+              "broadcasts": [
+                {
+                  "market": "national",
+                  "names": [
+                    "Prime Video"
+                  ]
+                }
+              ],
+              "geoBroadcasts": [
+                {
+                  "region": "us",
+                  "market": {
+                    "type": "National"
+                  },
+                  "type": {
+                    "shortName": "Streaming"
+                  },
+                  "media": {
+                    "shortName": "Prime Video"
+                  }
+                }
+              ],
+              "competitors": [
+                {
+                  "homeAway": "home",
+                  "team": {
+                    "abbreviation": "LAR",
+                    "displayName": "Los Angeles Rams"
+                  }
+                },
+                {
+                  "homeAway": "away",
+                  "team": {
+                    "abbreviation": "KC",
+                    "displayName": "Kansas City Chiefs"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "401873103",
+          "date": "2026-12-06T21:05Z",
+          "competitions": [
+            {
+              "date": "2026-12-06T21:05Z",
+              "timeValid": true,
+              "broadcasts": [
+                {
+                  "market": "national",
+                  "names": [
+                    "Fox"
+                  ]
+                }
+              ],
+              "geoBroadcasts": [
+                {
+                  "region": "us",
+                  "market": {
+                    "type": "National"
+                  },
+                  "type": {
+                    "shortName": "TV"
+                  },
+                  "media": {
+                    "shortName": "Fox"
+                  }
+                }
+              ],
+              "competitors": [
+                {
+                  "homeAway": "home",
+                  "team": {
+                    "abbreviation": "DEN",
+                    "displayName": "Denver Broncos"
+                  }
+                },
+                {
+                  "homeAway": "away",
+                  "team": {
+                    "abbreviation": "MIA",
+                    "displayName": "Miami Dolphins"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "week": {
+        "number": 13
+      }
+    }
+  }
+}

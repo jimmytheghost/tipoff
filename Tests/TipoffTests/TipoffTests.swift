@@ -55,6 +55,14 @@ private func sample(day: String = "2026-10-20", source: String = "NBA.com") -> S
     let html = String(data: try fixture("nba-page.html"), encoding: .utf8)!.replacingOccurrences(of: "\"nextPageToken\": null", with: "\"nextPageToken\": \"page2\"")
     #expect(throws: (any Error).self) { try FeedDecoder.nbaPage(Data(html.utf8), expectedDay: "2026-10-20") }
 }
+@Test func nbaRejectsAMalformedOrWrongDayTipoff() throws {
+    let html = String(decoding: try fixture("nba-page.html"), as: UTF8.self)
+    for replacement in ["malformed", "2026-10-22T19:00:00Z"] {
+        let changed = html.replacingOccurrences(of: "2026-10-20T19:00:00Z", with: replacement)
+        #expect(changed != html)
+        #expect(throws: (any Error).self) { try FeedDecoder.nbaPage(Data(changed.utf8), expectedDay: "2026-10-20") }
+    }
+}
 @Test func nbaValidEmptyDay() throws {
     let html = #"<script id="__NEXT_DATA__">{"props":{"pageProps":{"selectedDate":"2026-10-20","gameCardFeed":{"modules":[]}}}}</script>"#
     #expect(try FeedDecoder.nbaPage(Data(html.utf8), expectedDay: "2026-10-20").isEmpty)
@@ -166,8 +174,9 @@ private actor ControlledProvider: ScheduleLoading {
 
 
 @Test func malformedNBABroadcastersAreRejected() throws {
-    let game: [String: Any] = ["gameId": "test", "homeTeam": [:], "awayTeam": [:],
-        "gameDateEst": "2026-10-20", "broadcasters": "changed schema"]
+    let game: [String: Any] = ["gameId": "test",
+        "homeTeam": ["teamName": "Pistons", "teamTricode": "DET"], "awayTeam": ["teamName": "Celtics", "teamTricode": "BOS"],
+        "gameDateTimeUTC": "2026-10-20T19:00:00Z", "gameDateEst": "2026-10-20", "broadcasters": "changed schema"]
     let data = try JSONSerialization.data(withJSONObject: ["leagueSchedule": ["gameDates": [["games": [game]]]]])
     #expect(throws: (any Error).self) { try FeedDecoder.nba(data) }
 }

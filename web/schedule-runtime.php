@@ -7,7 +7,7 @@ function tipoffSchedule(string $runtime, string $sport, string $day, string $zon
 {
     $cache = "$runtime/cache";
     $process = proc_open(
-        ["/usr/bin/timeout", "5s", "$runtime/TipoffCheck", "--web-cached", $sport, $day, $zone, $cache],
+        ["/usr/bin/timeout", "-k", "1s", "4s", "$runtime/TipoffCheck", "--web-cached", $sport, $day, $zone, $cache],
         [0 => ["file", "/dev/null", "r"], 1 => ["pipe", "w"], 2 => ["file", "/dev/null", "w"]],
         $pipes
     );
@@ -73,16 +73,20 @@ function tipoffSchedule(string $runtime, string $sport, string $day, string $zon
                 // Capacity is pending, not a failed/empty schedule. The client retries.
                 $refreshing = true;
                 if ($slot !== null) {
-                    $command = ["/usr/bin/nohup", "/usr/bin/timeout", "85s",
+                    $command = ["/usr/bin/nohup", "/usr/bin/timeout", "-k", "5s", "80s",
                         "$runtime/TipoffCheck", "--web", $sport, $day, $zone, $cache];
-                    $shell = implode(" ", array_map("escapeshellarg", $command)) . " </dev/null >/dev/null 2>&1 &";
+                    $fetch = implode(" ", array_map("escapeshellarg", $command));
+                    // Start backoff when the child finishes, even if the fetch timed out.
+                    // The wrapper holds the locks through the timestamp update.
+                    $attemptArgument = escapeshellarg($attemptPath);
+                    $shell = "(/usr/bin/touch -- $attemptArgument; "
+                        . "$fetch 2>&1 >/dev/null | /usr/bin/logger -t tipoff-schedule; "
+                        . "/usr/bin/touch -- $attemptArgument) </dev/null >/dev/null 2>&1 &";
                     $job = proc_open(["/bin/sh", "-c", $shell],
                         [0 => ["file", "/dev/null", "r"], 1 => ["file", "/dev/null", "w"],
                          2 => ["file", "/dev/null", "w"], 3 => $lock, 4 => $slot], $unused);
                     if (is_resource($job)) {
-                        $started = proc_close($job) === 0;
-                        if ($started) touch($attemptPath);
-                        else $refreshing = false;
+                        if (proc_close($job) !== 0) $refreshing = false;
                     } else $refreshing = false;
                     fclose($slot);
                 }

@@ -21,8 +21,8 @@ public actor ScheduleProvider: ScheduleLoading {
     public init(session: URLSession? = nil, altitude: AltitudeProvider = AltitudeProvider()) {
         self.altitude = altitude
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 25
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 15
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.session = session ?? URLSession(configuration: config)
     }
@@ -46,10 +46,14 @@ public actor ScheduleProvider: ScheduleLoading {
         let source: String
         let limited: Bool
         do {
-            games = try await fetchDays(days, nba: true)
+            games = try await fetchDays(days) { day in
+                let url = URL(string: "https://www.nba.com/games?date=\(day)")!
+                return try FeedDecoder.nbaPage(await self.fetch(url), expectedDay: day)
+            }
             source = "NBA.com"; limited = false
         } catch {
-            games = try await fetchDays(days, nba: false)
+            try Task.checkCancellation()
+            games = try await fetchESPNDays(days, guide: .nba)
             source = "ESPN fallback"; limited = true
         }
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = timeZone
@@ -85,15 +89,16 @@ public actor ScheduleProvider: ScheduleLoading {
         let limited: Bool
         if guide == .nhl || guide == .mlb {
             do {
-                for sourceDay in days {
+                games = try await fetchDays(days) { sourceDay in
                     let address = guide == .nhl ? "https://api-web.nhle.com/v1/schedule/\(sourceDay)"
                         : "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=\(sourceDay)&hydrate=broadcasts"
-                    let data = try await fetch(URL(string: address)!)
-                    games += try guide == .nhl ? LeagueFeedDecoder.nhl(data, expectedDay: sourceDay) : LeagueFeedDecoder.mlb(data, expectedDay: sourceDay)
+                    let data = try await self.fetch(URL(string: address)!)
+                    return try guide == .nhl ? LeagueFeedDecoder.nhl(data, expectedDay: sourceDay) : LeagueFeedDecoder.mlb(data, expectedDay: sourceDay)
                 }
                 source = guide == .nhl ? "NHL.com" : "MLB.com"
                 limited = guide == .nhl // The league TV list can omit streaming options.
             } catch {
+                try Task.checkCancellation()
                 games = try await fetchESPNDays(days, guide: guide)
                 source = "ESPN · \(guide.title) fallback"; limited = true
             }
@@ -121,42 +126,48 @@ public actor ScheduleProvider: ScheduleLoading {
         return snapshot
     }
     private func fetchESPNDays(_ days: [String], guide: ScheduleGuide) async throws -> [Game] {
-        var games: [Game] = []
-        for day in days {
-            let address = "https://site.api.espn.com/apis/site/v2/sports/\(guide.espnPath)/scoreboard?dates=\(day.replacingOccurrences(of: "-", with: ""))&limit=100"
-            let decoded = try FeedDecoder.espn(await fetch(URL(string: address)!), guide: guide)
-            guard decoded.allSatisfy({ $0.scheduleDay == day }) else { throw FeedError.invalid }
-            games += decoded
+        do {
+            return try await fetchDays(days) { day in
+                let address = "https://site.api.espn.com/apis/site/v2/sports/\(guide.espnPath)/scoreboard?dates=\(day.replacingOccurrences(of: "-", with: ""))&limit=100"
+                let games = try FeedDecoder.espn(await self.fetch(URL(string: address)!), guide: guide)
+                guard games.allSatisfy({ $0.scheduleDay == day }) else { throw FeedError.invalid }
+                return games
+            }
+        } catch {
+            try Task.checkCancellation()
+            return try await fetchDays(days) { day in
+                var schedule = try await self.fetchESPNWebsite(day: day, guide: guide)
+                if case .week(let week) = schedule {
+                    schedule = try await self.fetchESPNWebsite(day: day, guide: guide, week: week)
+                }
+                guard case .games(let games) = schedule,
+                      games.allSatisfy({ $0.scheduleDay == day }) else { throw FeedError.invalid }
+                return games
+            }
         }
-        return games
+    }
+    private func fetchESPNWebsite(day: String, guide: ScheduleGuide, week: ESPNWebsite.Week? = nil) async throws -> ESPNWebsite.Schedule {
+        let data = try await fetch(ESPNWebsite.url(guide: guide, day: day, week: week))
+        return try ESPNWebsite.decode(data, guide: guide, day: day)
     }
     private func fetch(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue("Mozilla/5.0 Tipoff/0.4", forHTTPHeaderField: "User-Agent")
+        request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw FeedError.invalid }
         guard http.statusCode == 200 else { throw FeedError.http(http.statusCode) }
         return data
     }
-    private func fetchDays(_ days: [String], nba: Bool) async throws -> [Game] {
-        try await withThrowingTaskGroup(of: [Game].self) { group in
-            for day in days {
-                group.addTask { [session] in
-                    let address = nba ? "https://www.nba.com/games?date=\(day)"
-                        : "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=\(day.replacingOccurrences(of: "-", with: ""))&limit=100"
-                    var request = URLRequest(url: URL(string: address)!)
-                    request.setValue("Mozilla/5.0 Tipoff/0.4", forHTTPHeaderField: "User-Agent")
-                    request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-                    let (data, response) = try await session.data(for: request)
-                    guard let http = response as? HTTPURLResponse else { throw FeedError.invalid }
-                    guard http.statusCode == 200 else { throw FeedError.http(http.statusCode) }
-                    return try nba ? FeedDecoder.nbaPage(data, expectedDay: day) : FeedDecoder.espn(data)
-                }
-            }
-            var all: [Game] = []
-            for try await games in group { all += games }
-            return all
+    private func fetchDays(_ days: [String], fetchDay: (String) async throws -> [Game]) async throws -> [Game] {
+        // The Linux runtime stalled when failed NBA requests shared a session
+        // concurrently. A failed date can now move directly to the next source.
+        var games: [Game] = []
+        for day in days {
+            try Task.checkCancellation()
+            games += try await fetchDay(day)
         }
+        return games
     }
 }
 

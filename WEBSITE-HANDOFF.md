@@ -2,6 +2,12 @@
 
 The [live guide](https://www.jimmyweber.com/tipoff) uses stylesheet `20261113-04` and guide JavaScript `20261118-01` and Settings JavaScript `20261113-03`. The [expanded portfolio](https://www.jimmyweber.com/pages/projects/tipoff/) is also live. The native apps are built from the [Tipoff source repository](https://github.com/jimmytheghost/tipoff).
 
+## Schedule outage fix prepared, December 5, 2026
+
+Read-only production checks found HTTP 403 from NBA.com and ESPN’s daily API, and HTTP 406 from MLB’s schedule API. NHL.com and Altitude responded. The installed NBA worker timed out on a Mountain Time request while a one-source-day Eastern Time request returned unavailable promptly. The ESPN website data returned the two December 5 NBA games from production. [Validation](docs/VALIDATION.md#schedule-outage-fix-december-5-2026) covers the replacement runtime and other sports.
+
+Pending publication after review. The release needs the Linux x86-64 `TipoffCheck` and `web/schedule-runtime.php` mapped to the existing public API runtime helper. Build on Ubuntu 22.04 with `swift build -c release --static-swift-stdlib --product TipoffCheck`. Preserve the schedule caches and account data. Back up both installed files for rollback. Verify cold and saved NBA responses for a Mountain Time date, an ESPN NFL Sunday, a populated WNBA or MLB date, and an NHL.com response using the existing route. On Linux, refresh errors are tagged `tipoff-schedule` in the system log. During diagnosis the host reported about 659 MB free on its root filesystem. Confirm available space before staging the runtime backup and replacement.
+
 ## Mobile logo blinking fix published, November 18, 2026
 
 Published `tipoff-web-logo-blink-20261118-01` to [the live guide](https://www.jimmyweber.com/tipoff). Equivalent schedule responses now compare independently of JSON object-key order. This prevents the 1.5-second background polls from replacing unchanged game rows and logos. Actual changes to listings, source, freshness, or saved state still update the view.

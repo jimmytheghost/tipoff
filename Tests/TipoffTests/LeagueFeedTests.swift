@@ -103,7 +103,8 @@ private final class LeagueProtocol: URLProtocol, @unchecked Sendable {
             let guide: ScheduleGuide = isNHL ? .nhl : .mlb
             let primaryDay = isNHL ? "2026-10-22" : "2026-07-01"
             let root: [String: Any]
-            if url.host == "site.api.espn.com" {
+            if mode == "offline" || url.host == "cdn.espn.com" { root = [:] }
+            else if url.host == "site.api.espn.com" {
                 let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
                 let day = query.first { $0.name == "dates" }!.value!
                 let event: [String: Any] = ["id": "fallback", "date": primaryDay + "T20:00Z", "competitions": [[

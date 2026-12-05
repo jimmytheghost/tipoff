@@ -1,5 +1,11 @@
 # Product plan
 
+## Schedule source recovery
+
+Tipoff uses ESPN’s public website data if its daily ESPN feed is unavailable or invalid. This applies to ESPN-only NFL and WNBA and to the NBA, NHL, and MLB fallbacks. The NFL website can return the current week for another date. Tipoff checks ESPN’s calendar and requests the matching week when needed. Results keep the existing sport, date, time-zone and freshness rules.
+
+The Swift loader requests source dates in sequence to avoid concurrent failures stalling the Linux worker. The browser still returns cached schedules immediately. Failed refreshes back off for 30 seconds after completion, and hard timeouts release the job locks.
+
 The live browser guide uses Tomorrow at weights 400, 500, 600, and 700. The original Tipoff wordmark uses Barlow Condensed ExtraBold Italic. Team names use weight 500 at 14 px on phones and 15 px on larger screens. Following card headings display team names in uppercase. The licensed fonts ship from `web/fonts/` and are served under `/assets/fonts/tipoff/`.
 
 The browser guide puts broadcaster names below highlighted matchups at widths up to 32 rem. Shorter team names can wrap as needed. The footer’s Refresh button checks the selected day, and a notice above the schedule identifies saved or unavailable leagues. The footer shows original source timestamps.

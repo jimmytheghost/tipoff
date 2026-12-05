@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Tipoff.Core;
 
@@ -10,6 +11,9 @@ var tests = new List<(string Name, Action Body)>
     ("NBA rejects challenge page", () => Throws(() => FeedDecoder.NbaPage("Access denied", "2026-10-20"))),
     ("ESPN decodes NBA fixture", () => Equal(3, FeedDecoder.Espn(Fixture("espn.json"), ScheduleGuide.Nba).Count)),
     ("ESPN rejects unknown feed", () => Throws(() => FeedDecoder.Espn("{}", ScheduleGuide.Nba))),
+    ("ESPN rejects an empty NBA feed without league identity", () => Throws(() => FeedDecoder.Espn("""{"events":[]}""", ScheduleGuide.Nba))),
+    ("NBA website fallback restores listings when both hosts fail", NbaWebsiteFallback),
+    ("NFL website fallback only includes the requested day", NflWebsiteFallback),
     ("Scores never enter serialized game model", ScoresNeverEnterModel),
     ("Mountain day spans two Eastern source dates", SourceDaysCoverLocalDay),
     ("NBA national broadcast classification uses source listings", NbaNationalBroadcastClassification),
@@ -45,6 +49,33 @@ return failures == 0 ? 0 : 1;
 
 static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
 static IReadOnlyList<Game> Nba() => FeedDecoder.NbaPage(Fixture("nba-page.html"), "2026-10-20");
+
+static void NbaWebsiteFallback()
+{
+    using var client = new HttpClient(new BlockedSourceHandler(url =>
+        url.AbsolutePath.EndsWith("20261205", StringComparison.Ordinal)
+            ? Fixture("espn-website-nba.json")
+            : """{"content":{"league":"nba","dateParams":{"date":"20261206"},"sbData":{"leagues":[{"abbreviation":"NBA"}],"events":[]}}}"""));
+    using var provider = new ScheduleProvider(client);
+    var result = provider.LoadAsync(new DateOnly(2026, 12, 5), Dates.FindZone("Mountain Standard Time", "America/Denver"), ScheduleGuide.Nba).GetAwaiter().GetResult();
+    Equal("ESPN fallback", result.Source);
+    True(result.LimitedCoverage);
+    Equal(2, result.Games.Count);
+    True(result.Games.All(game => game.Broadcasts.Single().Name == "Prime Video"));
+}
+
+static void NflWebsiteFallback()
+{
+    using var client = new HttpClient(new BlockedSourceHandler(url =>
+        Fixture("espn-website-nfl.json").Replace("20261206", url.Segments[^1], StringComparison.Ordinal)));
+    using var provider = new ScheduleProvider(client);
+    var zone = Dates.FindZone("Eastern Standard Time", "America/New_York");
+    var sunday = provider.LoadAsync(new DateOnly(2026, 12, 6), zone, ScheduleGuide.Nfl).GetAwaiter().GetResult();
+    Equal("ESPN · NFL", sunday.Source);
+    True(sunday.Games.Single().IsBroncos);
+    var saturday = provider.LoadAsync(new DateOnly(2026, 12, 5), zone, ScheduleGuide.Nfl).GetAwaiter().GetResult();
+    Equal(0, saturday.Games.Count);
+}
 static AltitudeSchedule Altitude() => AltitudeDecoder.Page(Fixture("altitude-page.html"), DateTimeOffset.Parse("2026-10-22T12:00:00Z"));
 static Game NuggetsGame(string opponent = "NOP", bool denverHome = true, string start = "2026-10-25T01:00:00Z", string day = "2026-10-24") =>
     new("nba-test", denverHome ? "Pelicans" : "Nuggets", denverHome ? "Nuggets" : "Pelicans",
@@ -274,4 +305,15 @@ sealed class UnavailableHandler : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
         Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable) { Content = new StringContent("unavailable") });
+}
+
+sealed class BlockedSourceHandler(Func<Uri, string> websiteResponse) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var url = request.RequestUri!;
+        return Task.FromResult(url.Host == "cdn.espn.com"
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(websiteResponse(url)) }
+            : new HttpResponseMessage(HttpStatusCode.Forbidden));
+    }
 }

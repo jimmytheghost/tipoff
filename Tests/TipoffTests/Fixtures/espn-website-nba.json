@@ -1,0 +1,113 @@
+{
+  "content": {
+    "league": "nba",
+    "dateParams": {
+      "date": "20261205"
+    },
+    "sbData": {
+      "leagues": [
+        {
+          "abbreviation": "NBA"
+        }
+      ],
+      "events": [
+        {
+          "id": "401909452",
+          "date": "2026-12-06T00:30Z",
+          "competitions": [
+            {
+              "date": "2026-12-06T00:30Z",
+              "timeValid": true,
+              "broadcasts": [
+                {
+                  "market": "national",
+                  "names": [
+                    "Prime Video"
+                  ]
+                }
+              ],
+              "geoBroadcasts": [
+                {
+                  "region": "us",
+                  "market": {
+                    "type": "National"
+                  },
+                  "type": {
+                    "shortName": "Streaming"
+                  },
+                  "media": {
+                    "shortName": "Prime Video"
+                  }
+                }
+              ],
+              "competitors": [
+                {
+                  "homeAway": "home",
+                  "team": {
+                    "abbreviation": "DET",
+                    "displayName": "Detroit Pistons"
+                  }
+                },
+                {
+                  "homeAway": "away",
+                  "team": {
+                    "abbreviation": "BOS",
+                    "displayName": "Boston Celtics"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "401909453",
+          "date": "2026-12-06T03:00Z",
+          "competitions": [
+            {
+              "date": "2026-12-06T03:00Z",
+              "timeValid": true,
+              "broadcasts": [
+                {
+                  "market": "national",
+                  "names": [
+                    "Prime Video"
+                  ]
+                }
+              ],
+              "geoBroadcasts": [
+                {
+                  "region": "us",
+                  "market": {
+                    "type": "National"
+                  },
+                  "type": {
+                    "shortName": "Streaming"
+                  },
+                  "media": {
+                    "shortName": "Prime Video"
+                  }
+                }
+              ],
+              "competitors": [
+                {
+                  "homeAway": "home",
+                  "team": {
+                    "abbreviation": "POR",
+                    "displayName": "Portland Trail Blazers"
+                  }
+                },
+                {
+                  "homeAway": "away",
+                  "team": {
+                    "abbreviation": "MEM",
+                    "displayName": "Memphis Grizzlies"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,5 +1,13 @@
 # Validation
 
+## Schedule outage fix, December 5, 2026
+
+- Live diagnosis reproduced an unavailable NBA schedule on JimmyWeber.com. The installed Mountain Time NBA worker exceeded a 20-second check while the Eastern Time request returned unavailable promptly. From the host, NBA.com and ESPN’s daily API returned HTTP 403 and MLB’s hydrated schedule returned HTTP 406. NHL.com, Altitude, and ESPN’s public website data responded. The new Linux build was verified locally.
+- `scripts/test.sh` passed **63 Swift tests**. `scripts/package-app.sh` and app signature verification passed. Live macOS `TipoffCheck` returned two NBA.com games for December 5 and seven NBA.com + Altitude games for December 6.
+- **32 .NET core tests** passed in a Linux .NET 9 container. The Windows project’s live `Tipoff.Check` also read two NBA games from NBA.com for December 5 in the container’s UTC time zone. The WPF desktop and installer were outside this run.
+- The static-Swift Ubuntu 22.04 x86-64 `TipoffCheck` build passed. With the failing hosts disabled in a local container, the real fallback returned two Prime Video NBA games on December 5 and seven NBA games with the matched Altitude supplement on December 6, 12 NFL games on December 6 with the Broncos first, four historical NFL games after selecting the correct week, two WNBA games and seven MLB games on August 27, and the expected empty dates. An isolated NHL fallback check returned 12 games with the Avalanche first. A separate run against the standard sources loaded all five sports for December 5.
+- **13 PHP 8.1 schedule runtime scenarios**, **7 cache integration checks**, **108 JavaScript cases**, and **26 local route checks** passed. A cold-cache integration check ran the rebuilt executable under the PHP 8.1.2 scheduler with the usual NBA and ESPN hosts disabled. It returned HTTP 202, then HTTP 200 with the two ESPN fallback games. Six production route and crawler checks verified the existing canonical URL and preview PNG. Production code was left at the preceding release pending review.
+
 ## Mobile logo blinking fix, November 18, 2026
 
 - Reproduced repeated logo replacement in the live mobile guide at roughly 1.6-second intervals. Four saved NBA responses retained the same fetchedAt and canonical snapshot hash while their object-key order changed. The old order-sensitive JSON comparison rebuilt unchanged rows on each poll.
