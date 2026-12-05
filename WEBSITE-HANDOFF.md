@@ -2,11 +2,13 @@
 
 The [live guide](https://www.jimmyweber.com/tipoff) uses stylesheet `20261113-04` and guide JavaScript `20261118-01` and Settings JavaScript `20261113-03`. The [expanded portfolio](https://www.jimmyweber.com/pages/projects/tipoff/) is also live. The native apps are built from the [Tipoff source repository](https://github.com/jimmytheghost/tipoff).
 
-## Schedule outage fix prepared, December 5, 2026
+## Schedule outage fix published, December 5, 2026
 
-Read-only production checks found HTTP 403 from NBA.com and ESPN’s daily API, and HTTP 406 from MLB’s schedule API. NHL.com and Altitude responded. The installed NBA worker timed out on a Mountain Time request while a one-source-day Eastern Time request returned unavailable promptly. The ESPN website data returned the two December 5 NBA games from production. [Validation](docs/VALIDATION.md#schedule-outage-fix-december-5-2026) covers the replacement runtime and other sports.
+Released the Linux x86-64 `TipoffCheck` and `web/schedule-runtime.php` from commit `c03dfc5`. Production still returns HTTP 403 from NBA.com and ESPN’s daily API and HTTP 406 from MLB’s hydrated schedule. ESPN’s public website feed supplies the fallback. The staged worker fetched both December 5 games from the production host before the switch. Both installed file hashes and production PHP lint passed.
 
-Pending publication after review. The release needs the Linux x86-64 `TipoffCheck` and `web/schedule-runtime.php` mapped to the existing public API runtime helper. Build on Ubuntu 22.04 with `swift build -c release --static-swift-stdlib --product TipoffCheck`. Preserve the schedule caches and account data. Back up both installed files for rollback. Verify cold and saved NBA responses for a Mountain Time date, an ESPN NFL Sunday, a populated WNBA or MLB date, and an NHL.com response using the existing route. On Linux, refresh errors are tagged `tipoff-schedule` in the system log. During diagnosis the host reported about 659 MB free on its root filesystem. Confirm available space before staging the runtime backup and replacement.
+The live schedule returned two NBA games for December 5 and seven for December 6 with the matched Altitude supplement. The live checks also covered NFL, WNBA, MLB, and NHL. At 390 and 1280 px, the guide displayed Saturday’s national broadcasts, moved to Sunday’s Nuggets and Broncos listings, and kept the selected date on Refresh. See the [validation record](docs/VALIDATION.md#schedule-outage-fix-december-5-2026).
+
+The release preserves the existing cache and account storage. The previous runtime files, checksums, ownership, permissions, and guarded rollback are stored on Jimmy’s Mac outside Dropbox and Git. Four obsolete Tipoff release archives were removed. Production contains the active runtime and its data. Temporary deployment files were cleared.
 
 ## Mobile logo blinking fix published, November 18, 2026
 
