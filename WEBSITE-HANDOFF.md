@@ -12,13 +12,13 @@ The release preserves the existing cache and account storage. The previous runti
 
 The website recovery runner backs up Tipoff’s active worker, private account
 code, configuration, and saved preferences on demand under `tipoff-live`.
-The `tipoff` rollback covers the previous runtime. For a runtime release,
-capture the affected files and their manifest in a temporary private folder and
-run the website’s `scripts/publish-tipoff-rollback.py TEMP_FOLDER --stage`.
-After verifying the deployment, promote the returned GitHub draft with
-`scripts/github-recovery.py promote tipoff TAG` and remove the temporary folder.
-GitHub holds the saved backup and rollback. Browser sessions and schedule
-caches can be regenerated.
+For a runtime release, use `scripts/deploy-hosted-app.py prepare tipoff` and
+`scripts/deploy-hosted-app.py publish PLAN` from the `JimmyWeber.com_5.3-rebuild`
+checkout. Supply the reviewed Linux `TipoffCheck`, schedule PHP file, and public
+schedule checks. The publisher automatically verifies a private GitHub rollback
+before it switches the runtime and replaces the previous rollback after the
+live checks. GitHub holds the saved backup and rollback. Browser sessions and
+schedule caches can be regenerated.
 
 ## Mobile logo blinking fix published, November 18, 2026
 
